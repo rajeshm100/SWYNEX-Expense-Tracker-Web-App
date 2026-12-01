@@ -63,12 +63,16 @@ const DEMO_DATA = [
 // ==========================================
 // 2. CENTRAL STATE STORE
 // ==========================================
+const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+const savedTheme = localStorage.getItem("rupee_theme");
+
 let state = {
   budget: Number(localStorage.getItem("rupee_budget")) || 25000,
   expenses: JSON.parse(localStorage.getItem("rupee_expenses")) || [],
   filter: "All",
   searchQuery: "",
   editingId: null,
+  theme: savedTheme || (prefersDark ? "dark" : "light"),
 };
 
 // ==========================================
@@ -89,11 +93,13 @@ const formatINR = (val) => {
 const persistState = () => {
   localStorage.setItem("rupee_budget", state.budget);
   localStorage.setItem("rupee_expenses", JSON.stringify(state.expenses));
+  localStorage.setItem("rupee_theme", state.theme);
 };
 
 // ==========================================
 // 5. DOM ELEMENTS
 // ==========================================
+const themeToggleBtn = document.getElementById("themeToggleBtn");
 const budgetForm = document.getElementById("budgetForm");
 const budgetInput = document.getElementById("budgetInput");
 const statBudget = document.getElementById("statBudget");
@@ -124,6 +130,20 @@ const clearBtn = document.getElementById("clearBtn");
 // ==========================================
 // 6. UI RENDER FUNCTIONS
 // ==========================================
+
+// Render Theme Mode
+const renderTheme = () => {
+  document.documentElement.setAttribute("data-theme", state.theme);
+  if (themeToggleBtn) {
+    if (state.theme === "dark") {
+      themeToggleBtn.textContent = "☀️ Light";
+      themeToggleBtn.setAttribute("aria-label", "Switch to light mode");
+    } else {
+      themeToggleBtn.textContent = "🌙 Dark";
+      themeToggleBtn.setAttribute("aria-label", "Switch to dark mode");
+    }
+  }
+};
 
 // Render Category Filter Pills
 const renderFilterPills = () => {
@@ -164,7 +184,6 @@ const renderCategoryBreakdown = () => {
     return;
   }
 
-  // Calculate totals per category
   const categoryTotals = {};
   state.expenses.forEach((item) => {
     categoryTotals[item.category] =
@@ -416,6 +435,15 @@ searchInput.addEventListener("input", (e) => {
   renderExpenseList();
 });
 
+// Theme Toggle Button
+if (themeToggleBtn) {
+  themeToggleBtn.addEventListener("click", () => {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    persistState();
+    renderTheme();
+  });
+}
+
 // Demo Data Loader
 demoBtn.addEventListener("click", () => {
   state.expenses = [...DEMO_DATA];
@@ -444,4 +472,5 @@ clearBtn.addEventListener("click", () => {
 // 8. INITIALIZATION
 // ==========================================
 setDefaultDate();
+renderTheme();
 syncUI();
