@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Interactive Expense Tracker</title>
+    <title>RupeeTracker - Interactive Expense Tracker</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -13,26 +13,32 @@
         <div class="header-actions">
           <button
             id="themeToggleBtn"
+            type="button"
             class="btn btn-secondary"
-            aria-label="Toggle theme"
+            aria-label="Toggle dark mode"
           >
             🌙 Dark
           </button>
-          <button id="exportCsvBtn" class="btn btn-secondary">
+          <button id="exportCsvBtn" type="button" class="btn btn-secondary">
             Export CSV
           </button>
-          <button id="demoBtn" class="btn btn-secondary">Load Demo</button>
-          <button id="clearBtn" class="btn btn-danger-outline">
+          <button id="demoBtn" type="button" class="btn btn-secondary">
+            Load Demo
+          </button>
+          <button id="clearBtn" type="button" class="btn btn-danger-outline">
             Clear All
           </button>
         </div>
       </header>
 
-      <!-- Budget Overview Cards -->
-      <section class="budget-section">
+      <!-- Budget Section -->
+      <section class="budget-section" aria-label="Budget Overview">
         <div class="card budget-form-card">
-          <h3>Monthly Budget</h3>
-          <form id="budgetForm" class="budget-input-group">
+          <h2>Monthly Budget</h2>
+          <form id="budgetForm" class="budget-input-group" novalidate>
+            <label for="budgetInput" class="visually-hidden"
+              >Set Monthly Budget in INR</label
+            >
             <input
               type="number"
               id="budgetInput"
@@ -45,30 +51,30 @@
           </form>
         </div>
 
-        <div class="overview-grid">
+        <div class="overview-grid" aria-live="polite">
           <div class="card stat-card">
             <span class="stat-label">Budget</span>
-            <span id="statBudget" class="stat-val">₹0.00</span>
+            <span id="statBudget" class="stat-value">₹0.00</span>
           </div>
           <div class="card stat-card">
             <span class="stat-label">Total Spent</span>
-            <span id="statSpent" class="stat-val">₹0.00</span>
+            <span id="statSpent" class="stat-value">₹0.00</span>
           </div>
           <div class="card stat-card">
             <span class="stat-label">Remaining Balance</span>
-            <span id="statBalance" class="stat-val">₹0.00</span>
-            <span id="budgetStatusBadge" class="badge">Within Budget</span>
+            <span id="statBalance" class="stat-value">₹0.00</span>
+            <span id="budgetStatusBadge" class="badge badge-success"
+              >Within Budget</span
+            >
           </div>
         </div>
       </section>
 
-      <!-- Main Content Layout -->
+      <!-- Main Layout -->
       <div class="content-grid">
-        <!-- Left Column: Form & Category Analytics -->
         <aside class="sidebar">
-          <!-- Expense Add/Edit Form -->
           <div class="card">
-            <h3 id="formTitle">Add Expense</h3>
+            <h2 id="formTitle">Add Expense</h2>
             <form id="expenseForm" novalidate>
               <input type="hidden" id="expenseId" />
 
@@ -78,9 +84,14 @@
                   type="text"
                   id="expenseTitle"
                   placeholder="e.g., Grocery run"
+                  aria-describedby="titleError"
                   required
                 />
-                <small class="error-msg" id="titleError"></small>
+                <span
+                  class="error-message"
+                  id="titleError"
+                  aria-live="polite"
+                ></span>
               </div>
 
               <div class="form-group">
@@ -89,16 +100,25 @@
                   type="number"
                   id="expenseAmount"
                   placeholder="e.g., 1250"
-                  min="1"
+                  min="0.01"
                   step="0.01"
+                  aria-describedby="amountError"
                   required
                 />
-                <small class="error-msg" id="amountError"></small>
+                <span
+                  class="error-message"
+                  id="amountError"
+                  aria-live="polite"
+                ></span>
               </div>
 
               <div class="form-group">
                 <label for="expenseCategory">Category</label>
-                <select id="expenseCategory" required>
+                <select
+                  id="expenseCategory"
+                  aria-describedby="categoryError"
+                  required
+                >
                   <option value="">Select Category</option>
                   <option value="Food & Dining">Food & Dining</option>
                   <option value="Transport">Transport</option>
@@ -108,13 +128,26 @@
                   <option value="Health">Health</option>
                   <option value="Other">Other</option>
                 </select>
-                <small class="error-msg" id="categoryError"></small>
+                <span
+                  class="error-message"
+                  id="categoryError"
+                  aria-live="polite"
+                ></span>
               </div>
 
               <div class="form-group">
                 <label for="expenseDate">Date</label>
-                <input type="date" id="expenseDate" required />
-                <small class="error-msg" id="dateError"></small>
+                <input
+                  type="date"
+                  id="expenseDate"
+                  aria-describedby="dateError"
+                  required
+                />
+                <span
+                  class="error-message"
+                  id="dateError"
+                  aria-live="polite"
+                ></span>
               </div>
 
               <div class="form-actions">
@@ -136,27 +169,31 @@
             </form>
           </div>
 
-          <!-- Category Breakdown -->
           <div class="card">
-            <h3>Spending by Category</h3>
-            <div id="categoryBreakdown" class="category-breakdown-list">
-              <!-- Dynamically populated -->
-            </div>
+            <h2>Spending by Category</h2>
+            <div
+              id="categoryBreakdown"
+              class="category-breakdown-list"
+              aria-live="polite"
+            ></div>
           </div>
         </aside>
 
-        <!-- Right Column: Filters and Transactions List -->
         <main class="main-content">
           <div class="card">
-            <!-- Category Filters -->
             <div class="filter-wrapper">
-              <div id="categoryPills" class="category-pills">
-                <!-- Dynamically populated or static pills -->
-              </div>
+              <div
+                id="categoryPills"
+                class="pill-container"
+                role="toolbar"
+                aria-label="Category Filters"
+              ></div>
             </div>
 
-            <!-- Search Input -->
-            <div class="search-wrapper">
+            <div class="search-box">
+              <label for="searchInput" class="visually-hidden"
+                >Search expenses</label
+              >
               <input
                 type="text"
                 id="searchInput"
@@ -164,21 +201,16 @@
               />
             </div>
 
-            <!-- Filter Summary Banner -->
-            <div class="summary-banner">
+            <div class="summary-banner" aria-live="polite">
               <span>Showing <strong id="filterCount">0</strong> items</span>
               <span>Total: <strong id="filterTotal">₹0.00</strong></span>
             </div>
 
-            <!-- Transaction List -->
-            <ul id="expenseList" class="expense-list">
-              <!-- Dynamically populated -->
-            </ul>
+            <ul id="expenseList" class="expense-list" aria-live="polite"></ul>
           </div>
         </main>
       </div>
     </div>
-
     <script src="app.js"></script>
   </body>
 </html>

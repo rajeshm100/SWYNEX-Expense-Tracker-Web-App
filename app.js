@@ -1,6 +1,3 @@
-// ==========================================
-// 1. CONSTANTS & CATEGORY CONFIGURATION
-// ==========================================
 const CATEGORIES = [
   "All",
   "Food & Dining",
@@ -60,9 +57,6 @@ const DEMO_DATA = [
   },
 ];
 
-// ==========================================
-// 2. CENTRAL STATE STORE
-// ==========================================
 const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
 const savedTheme = localStorage.getItem("rupee_theme");
 
@@ -75,9 +69,6 @@ let state = {
   theme: savedTheme || (prefersDark ? "dark" : "light"),
 };
 
-// ==========================================
-// 3. CURRENCY FORMATTER
-// ==========================================
 const formatINR = (val) => {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -86,18 +77,12 @@ const formatINR = (val) => {
   }).format(val);
 };
 
-// ==========================================
-// 4. STORAGE HELPERS
-// ==========================================
 const persistState = () => {
-  localStorage.setItem("rupee_budget", state.budget);
+  localStorage.setItem("rupee_budget", state.budget.toString());
   localStorage.setItem("rupee_expenses", JSON.stringify(state.expenses));
   localStorage.setItem("rupee_theme", state.theme);
 };
 
-// ==========================================
-// 5. DOM ELEMENTS
-// ==========================================
 const themeToggleBtn = document.getElementById("themeToggleBtn");
 const exportCsvBtn = document.getElementById("exportCsvBtn");
 const budgetForm = document.getElementById("budgetForm");
@@ -123,40 +108,52 @@ const filterCount = document.getElementById("filterCount");
 const filterTotal = document.getElementById("filterTotal");
 const expenseList = document.getElementById("expenseList");
 const categoryBreakdown = document.getElementById("categoryBreakdown");
-
 const demoBtn = document.getElementById("demoBtn");
 const clearBtn = document.getElementById("clearBtn");
-
-// ==========================================
-// 6. UI RENDER FUNCTIONS
-// ==========================================
 
 const renderTheme = () => {
   document.documentElement.setAttribute("data-theme", state.theme);
   if (themeToggleBtn) {
-    if (state.theme === "dark") {
-      themeToggleBtn.textContent = "☀️ Light";
-      themeToggleBtn.setAttribute("aria-label", "Switch to light mode");
-    } else {
-      themeToggleBtn.textContent = "🌙 Dark";
-      themeToggleBtn.setAttribute("aria-label", "Switch to dark mode");
-    }
+    const isDark = state.theme === "dark";
+    themeToggleBtn.textContent = isDark ? "☀️ Light" : "🌙 Dark";
+    themeToggleBtn.setAttribute(
+      "aria-label",
+      isDark ? "Switch to light mode" : "Switch to dark mode",
+    );
   }
 };
 
-const renderFilterPills = () => {
+const escapeHTML = (str) => {
+  const p = document.createElement("p");
+  p.textContent = str;
+  return p.innerHTML;
+};
+
+// Generates pills once during startup to preserve keyboard focus
+const initFilterPills = () => {
   categoryPillsContainer.innerHTML = CATEGORIES.map(
     (cat) => `
-    <button type="button" class="pill ${state.filter === cat ? "active" : ""}" data-cat="${cat}">
-      ${cat}
+    <button type="button" class="pill ${state.filter === cat ? "active" : ""}" data-cat="${escapeHTML(cat)}">
+      ${escapeHTML(cat)}
     </button>
   `,
   ).join("");
 };
 
+const updateActivePill = () => {
+  const pills = categoryPillsContainer.querySelectorAll(".pill");
+  pills.forEach((pill) => {
+    pill.classList.toggle("active", pill.dataset.cat === state.filter);
+  });
+};
+
 const renderBudgetOverview = () => {
-  const totalSpent = state.expenses.reduce((sum, item) => sum + item.amount, 0);
-  const balance = state.budget - totalSpent;
+  // Rounds to cents/paise to avoid IEEE 754 precision drift
+  const totalSpent = state.expenses.reduce(
+    (sum, item) => Math.round((sum + item.amount) * 100) / 100,
+    0,
+  );
+  const balance = Math.round((state.budget - totalSpent) * 100) / 100;
 
   statBudget.textContent = formatINR(state.budget);
   statSpent.textContent = formatINR(totalSpent);
@@ -186,15 +183,14 @@ const renderCategoryBreakdown = () => {
       (categoryTotals[item.category] || 0) + item.amount;
   });
 
-  const html = Object.entries(categoryTotals)
+  categoryBreakdown.innerHTML = Object.entries(categoryTotals)
     .map(([cat, amt]) => {
       const percentage = ((amt / totalSpent) * 100).toFixed(1);
       const color = CATEGORY_COLORS[cat] || "#6b7280";
-
       return `
       <div class="category-progress-item">
         <div class="progress-header">
-          <span>${cat} (${percentage}%)</span>
+          <span>${escapeHTML(cat)} (${percentage}%)</span>
           <strong>${formatINR(amt)}</strong>
         </div>
         <div class="progress-bar-container">
@@ -204,8 +200,6 @@ const renderCategoryBreakdown = () => {
     `;
     })
     .join("");
-
-  categoryBreakdown.innerHTML = html;
 };
 
 const getFilteredExpenses = () => {
@@ -218,14 +212,14 @@ const getFilteredExpenses = () => {
         .includes(state.searchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
     })
-    .sort((a, b) => new Date(b.date) - new Date(a.date));
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 };
 
 const renderExpenseList = () => {
   const filtered = getFilteredExpenses();
   const totalFiltered = filtered.reduce((sum, item) => sum + item.amount, 0);
 
-  filterCount.textContent = filtered.length;
+  filterCount.textContent = filtered.length.toString();
   filterTotal.textContent = formatINR(totalFiltered);
 
   if (filtered.length === 0) {
@@ -241,15 +235,15 @@ const renderExpenseList = () => {
       <div class="item-left">
         <span class="item-title">${escapeHTML(item.title)}</span>
         <div class="item-subtext">
-          <span class="item-badge">${item.category}</span>
+          <span class="item-badge">${escapeHTML(item.category)}</span>
           <span>${item.date}</span>
         </div>
       </div>
       <div class="item-right">
         <span class="item-amount">${formatINR(item.amount)}</span>
         <div class="item-actions">
-          <button class="btn btn-secondary btn-sm edit-btn" data-id="${item.id}">Edit</button>
-          <button class="btn btn-danger-outline btn-sm delete-btn" data-id="${item.id}">Delete</button>
+          <button type="button" class="btn btn-secondary btn-sm edit-btn" data-id="${item.id}">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm delete-btn" data-id="${item.id}">Delete</button>
         </div>
       </div>
     </li>
@@ -258,22 +252,13 @@ const renderExpenseList = () => {
     .join("");
 };
 
-const escapeHTML = (str) => {
-  const p = document.createElement("p");
-  p.textContent = str;
-  return p.innerHTML;
-};
-
 const syncUI = () => {
   renderBudgetOverview();
   renderCategoryBreakdown();
-  renderFilterPills();
+  updateActivePill();
   renderExpenseList();
 };
 
-// ==========================================
-// 7. FORM VALIDATION & HANDLING
-// ==========================================
 const clearErrors = () => {
   document.getElementById("titleError").textContent = "";
   document.getElementById("amountError").textContent = "";
@@ -312,18 +297,24 @@ const validateForm = () => {
   return isValid;
 };
 
+// Returns date formatted to local timezone rather than UTC
+const getLocalDateString = () => {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 const resetExpenseForm = () => {
   expenseForm.reset();
   state.editingId = null;
+  expenseIdInput.value = "";
   formTitle.textContent = "Add Expense";
   submitExpenseBtn.textContent = "Add Expense";
   cancelEditBtn.classList.add("hidden");
   clearErrors();
-  setDefaultDate();
-};
-
-const setDefaultDate = () => {
-  expenseDate.value = new Date().toISOString().split("T")[0];
+  expenseDate.value = getLocalDateString();
 };
 
 expenseForm.addEventListener("submit", (e) => {
@@ -343,7 +334,7 @@ expenseForm.addEventListener("submit", (e) => {
     );
   } else {
     state.expenses.push({
-      id: Date.now().toString(),
+      id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
       ...payload,
     });
   }
@@ -358,6 +349,7 @@ const handleEditClick = (id) => {
   if (!item) return;
 
   state.editingId = item.id;
+  expenseIdInput.value = item.id;
   expenseTitle.value = item.title;
   expenseAmount.value = item.amount;
   expenseCategory.value = item.category;
@@ -367,15 +359,12 @@ const handleEditClick = (id) => {
   submitExpenseBtn.textContent = "Update Expense";
   cancelEditBtn.classList.remove("hidden");
   clearErrors();
-
   expenseTitle.focus();
 };
 
 const handleDeleteClick = (id) => {
   state.expenses = state.expenses.filter((item) => item.id !== id);
-  if (state.editingId === id) {
-    resetExpenseForm();
-  }
+  if (state.editingId === id) resetExpenseForm();
   persistState();
   syncUI();
 };
@@ -397,7 +386,7 @@ cancelEditBtn.addEventListener("click", resetExpenseForm);
 budgetForm.addEventListener("submit", (e) => {
   e.preventDefault();
   const val = Number(budgetInput.value);
-  if (val >= 0) {
+  if (!isNaN(val) && val >= 0) {
     state.budget = val;
     budgetInput.value = "";
     persistState();
@@ -406,79 +395,83 @@ budgetForm.addEventListener("submit", (e) => {
 });
 
 categoryPillsContainer.addEventListener("click", (e) => {
-  if (e.target.classList.contains("pill")) {
-    state.filter = e.target.dataset.cat;
+  const pill = e.target.closest(".pill");
+  if (pill) {
+    state.filter = pill.dataset.cat;
     syncUI();
   }
 });
 
+// Simple debouncing for input typing
+let searchTimeout;
 searchInput.addEventListener("input", (e) => {
-  state.searchQuery = e.target.value;
-  renderExpenseList();
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => {
+    state.searchQuery = e.target.value;
+    renderExpenseList();
+  }, 150);
 });
 
-if (themeToggleBtn) {
-  themeToggleBtn.addEventListener("click", () => {
-    state.theme = state.theme === "dark" ? "light" : "dark";
-    persistState();
-    renderTheme();
-  });
-}
+themeToggleBtn?.addEventListener("click", () => {
+  state.theme = state.theme === "dark" ? "light" : "dark";
+  persistState();
+  renderTheme();
+});
 
-// ==========================================
-// 8. CSV EXPORT IMPLEMENTATION
-// ==========================================
+const sanitizeCSVCell = (str) => {
+  let val = str.replace(/"/g, '""');
+  // Escape formulas to prevent CSV Injection in Excel/Calc
+  if (/^[=\+\-@]/.test(val)) {
+    val = "'" + val;
+  }
+  return `"${val}"`;
+};
+
 const exportExpensesToCSV = () => {
   const dataToExport = getFilteredExpenses();
-
   if (dataToExport.length === 0) {
     alert("No transactions available to export.");
     return;
   }
 
   const headers = ["Date", "Category", "Description", "Amount (INR)"];
-  const rows = dataToExport.map((item) => {
-    const sanitizedTitle = `"${item.title.replace(/"/g, '""')}"`;
-    const sanitizedCategory = `"${item.category.replace(/"/g, '""')}"`;
-    return [
+  const rows = dataToExport.map((item) =>
+    [
       item.date,
-      sanitizedCategory,
-      sanitizedTitle,
+      sanitizeCSVCell(item.category),
+      sanitizeCSVCell(item.title),
       item.amount.toFixed(2),
-    ].join(",");
-  });
+    ].join(","),
+  );
 
   const csvContent = [headers.join(","), ...rows].join("\r\n");
   const blob = new Blob(["\uFEFF" + csvContent], {
     type: "text/csv;charset=utf-8;",
   });
   const url = URL.createObjectURL(blob);
-
   const link = document.createElement("a");
-  const timestamp = new Date().toISOString().split("T")[0];
+  const timestamp = getLocalDateString();
+
   link.setAttribute("href", url);
   link.setAttribute("download", `rupeetracker_expenses_${timestamp}.csv`);
   document.body.appendChild(link);
   link.click();
-
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 };
 
-if (exportCsvBtn) {
-  exportCsvBtn.addEventListener("click", exportExpensesToCSV);
-}
+exportCsvBtn?.addEventListener("click", exportExpensesToCSV);
 
-// Demo Data Loader
 demoBtn.addEventListener("click", () => {
-  state.expenses = [...DEMO_DATA];
+  state.expenses = structuredClone
+    ? structuredClone(DEMO_DATA)
+    : JSON.parse(JSON.stringify(DEMO_DATA));
   state.budget = 25000;
   persistState();
   resetExpenseForm();
   syncUI();
 });
 
-// Clear All Data
 clearBtn.addEventListener("click", () => {
   if (
     confirm(
@@ -493,9 +486,8 @@ clearBtn.addEventListener("click", () => {
   }
 });
 
-// ==========================================
-// 9. INITIALIZATION
-// ==========================================
-setDefaultDate();
+// Initialization
+expenseDate.value = getLocalDateString();
+initFilterPills();
 renderTheme();
 syncUI();
