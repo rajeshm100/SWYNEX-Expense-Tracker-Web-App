@@ -1,3 +1,6 @@
+// ==========================================
+// 1. CONFIGURATION & CONSTANTS
+// ==========================================
 const CATEGORIES = [
   "All",
   "Food & Dining",
@@ -57,36 +60,98 @@ const DEMO_DATA = [
   },
 ];
 
-const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-const savedTheme = localStorage.getItem("rupee_theme");
+// ==========================================
+// 2. CENTRAL STATE STORE
+// ==========================================
+const getSavedTheme = () => {
+  const saved = localStorage.getItem("rupee_theme");
+  if (saved) return saved;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
+};
+
+const getSavedBudget = () => {
+  const saved = localStorage.getItem("rupee_budget");
+  if (saved === null || saved === "") return 25000;
+  const parsed = Number(saved);
+  return Number.isNaN(parsed) || parsed < 0 ? 25000 : parsed;
+};
+
+const getSavedExpenses = () => {
+  try {
+    const raw = localStorage.getItem("rupee_expenses");
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    console.error("Failed to parse expenses from storage:", e);
+    return [];
+  }
+};
 
 let state = {
-  budget: Number(localStorage.getItem("rupee_budget")) || 25000,
-  expenses: JSON.parse(localStorage.getItem("rupee_expenses")) || [],
+  budget: getSavedBudget(),
+  expenses: getSavedExpenses(),
   filter: "All",
   searchQuery: "",
   editingId: null,
-  theme: savedTheme || (prefersDark ? "dark" : "light"),
+  theme: getSavedTheme(),
 };
 
+// ==========================================
+// 3. UTILITY FUNCTIONS
+// ==========================================
 const formatINR = (val) => {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
     maximumFractionDigits: 2,
-  }).format(val);
+  }).format(val || 0);
 };
 
-const persistState = () => {
-  localStorage.setItem("rupee_budget", state.budget.toString());
+const getLocalDateString = () => {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const escapeHTML = (str) => {
+  if (!str) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+};
+
+const sanitizeCSVCell = (val) => {
+  const stringVal = String(val == null ? "" : val);
+  const escaped = stringVal.replace(/"/g, '""');
+  if (/^[=\+\-@]/.test(escaped)) {
+    return `"'${escaped}"`;
+  }
+  return `"${escaped}"`;
+};
+
+const saveState = () => {
+  localStorage.setItem("rupee_budget", state.budget);
   localStorage.setItem("rupee_expenses", JSON.stringify(state.expenses));
   localStorage.setItem("rupee_theme", state.theme);
 };
 
+// ==========================================
+// 4. DOM ELEMENTS
+// ==========================================
 const themeToggleBtn = document.getElementById("themeToggleBtn");
 const exportCsvBtn = document.getElementById("exportCsvBtn");
+const loadDemoBtn = document.getElementById("loadDemoBtn");
+const clearAllBtn = document.getElementById("clearAllBtn");
+
 const budgetForm = document.getElementById("budgetForm");
 const budgetInput = document.getElementById("budgetInput");
+const budgetError = document.getElementById("budgetError");
 const statBudget = document.getElementById("statBudget");
 const statSpent = document.getElementById("statSpent");
 const statBalance = document.getElementById("statBalance");
@@ -102,392 +167,416 @@ const submitExpenseBtn = document.getElementById("submitExpenseBtn");
 const cancelEditBtn = document.getElementById("cancelEditBtn");
 const formTitle = document.getElementById("formTitle");
 
+const titleError = document.getElementById("titleError");
+const amountError = document.getElementById("amountError");
+const categoryError = document.getElementById("categoryError");
+const dateError = document.getElementById("dateError");
+
+const categoryBreakdown = document.getElementById("categoryBreakdown");
 const categoryPillsContainer = document.getElementById("categoryPills");
 const searchInput = document.getElementById("searchInput");
 const filterCount = document.getElementById("filterCount");
 const filterTotal = document.getElementById("filterTotal");
-const expenseList = document.getElementById("expenseList");
-const categoryBreakdown = document.getElementById("categoryBreakdown");
-const demoBtn = document.getElementById("demoBtn");
-const clearBtn = document.getElementById("clearBtn");
+const transactionList = document.getElementById("transactionList");
+const emptyState = document.getElementById("emptyState");
 
+// ==========================================
+// 5. RENDERING LOGIC
+// ==========================================
 const renderTheme = () => {
   document.documentElement.setAttribute("data-theme", state.theme);
-  if (themeToggleBtn) {
-    const isDark = state.theme === "dark";
-    themeToggleBtn.textContent = isDark ? "☀️ Light" : "🌙 Dark";
-    themeToggleBtn.setAttribute(
-      "aria-label",
-      isDark ? "Switch to light mode" : "Switch to dark mode",
-    );
+  themeToggleBtn.textContent =
+    state.theme === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
+};
+
+const renderOverview = () => {
+  const totalSpent = state.expenses.reduce((sum, item) => sum + item.amount, 0);
+  const balance = state.budget - totalSpent;
+
+  statBudget.textContent = formatINR(state.budget);
+  statSpent.textContent = formatINR(totalSpent);
+  statBalance.textContent = formatINR(balance);
+
+  if (balance < 0) {
+    statBalance.style.color = "var(--danger-color)";
+    budgetStatusBadge.className = "badge badge-danger";
+    budgetStatusBadge.textContent = "Over Budget";
+  } else {
+    statBalance.style.color = "inherit";
+    budgetStatusBadge.className = "badge badge-success";
+    budgetStatusBadge.textContent = "On Track";
   }
 };
 
-const escapeHTML = (str) => {
-  const p = document.createElement("p");
-  p.textContent = str;
-  return p.innerHTML;
+const renderBreakdown = () => {
+  const categoryTotals = {};
+  const totalSpent = state.expenses.reduce((sum, item) => {
+    categoryTotals[item.category] =
+      (categoryTotals[item.category] || 0) + item.amount;
+    return sum + item.amount;
+  }, 0);
+
+  const activeCategories = Object.keys(CATEGORY_COLORS);
+  if (totalSpent === 0) {
+    categoryBreakdown.innerHTML =
+      '<p class="stat-label">No expenses to display.</p>';
+    return;
+  }
+
+  categoryBreakdown.innerHTML = activeCategories
+    .filter((cat) => categoryTotals[cat] > 0)
+    .sort((a, b) => categoryTotals[b] - categoryTotals[a])
+    .map((cat) => {
+      const amount = categoryTotals[cat];
+      const percent = Math.min(100, Math.round((amount / totalSpent) * 100));
+      const color = CATEGORY_COLORS[cat] || "#6b7280";
+      return `
+        <div class="breakdown-item">
+          <div class="breakdown-header">
+            <span>${escapeHTML(cat)}</span>
+            <span><strong>${formatINR(amount)}</strong> (${percent}%)</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width: ${percent}%; background-color: ${color};"></div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
 };
 
-// Generates pills once during startup to preserve keyboard focus
-const initFilterPills = () => {
+const renderPillStates = () => {
+  const buttons = categoryPillsContainer.querySelectorAll(".pill-btn");
+  buttons.forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.category === state.filter);
+  });
+};
+
+const renderTransactions = () => {
+  const query = state.searchQuery.toLowerCase().trim();
+  const filtered = state.expenses.filter((item) => {
+    const matchesCategory =
+      state.filter === "All" || item.category === state.filter;
+    const matchesSearch =
+      !query ||
+      item.title.toLowerCase().includes(query) ||
+      item.category.toLowerCase().includes(query);
+    return matchesCategory && matchesSearch;
+  });
+
+  const subtotal = filtered.reduce((sum, item) => sum + item.amount, 0);
+  filterCount.textContent = filtered.length;
+  filterTotal.textContent = formatINR(subtotal);
+
+  if (filtered.length === 0) {
+    transactionList.innerHTML = "";
+    emptyState.style.display = "block";
+    return;
+  }
+
+  emptyState.style.display = "none";
+  transactionList.innerHTML = filtered
+    .slice()
+    .sort((a, b) => new Date(b.date) - new Date(a.date))
+    .map((item) => {
+      const color = CATEGORY_COLORS[item.category] || "#6b7280";
+      return `
+        <tr>
+          <td data-label="Title"><strong>${escapeHTML(item.title)}</strong></td>
+          <td data-label="Category">
+            <span class="category-tag" style="background-color: ${color}20; color: ${color};">
+              ${escapeHTML(item.category)}
+            </span>
+          </td>
+          <td data-label="Date">${escapeHTML(item.date)}</td>
+          <td data-label="Amount" class="text-right"><strong>${formatINR(item.amount)}</strong></td>
+          <td data-label="Actions" class="text-center">
+            <button type="button" class="btn-icon" data-action="edit" data-id="${item.id}" aria-label="Edit ${escapeHTML(item.title)}">✏️</button>
+            <button type="button" class="btn-icon" data-action="delete" data-id="${item.id}" aria-label="Delete ${escapeHTML(item.title)}">🗑️</button>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+};
+
+const syncUI = () => {
+  renderTheme();
+  renderOverview();
+  renderBreakdown();
+  renderPillStates();
+  renderTransactions();
+};
+
+// ==========================================
+// 6. EVENT HANDLERS & VALIDATION
+// ==========================================
+
+// Budget Submission
+budgetForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const rawValue = budgetInput.value.trim();
+
+  if (rawValue === "") {
+    budgetError.textContent = "Please enter a valid budget amount.";
+    budgetInput.setAttribute("aria-invalid", "true");
+    budgetInput.focus();
+    return;
+  }
+
+  const numericValue = Number(rawValue);
+
+  if (Number.isNaN(numericValue)) {
+    budgetError.textContent = "Budget must be a valid number.";
+    budgetInput.setAttribute("aria-invalid", "true");
+    budgetInput.focus();
+    return;
+  }
+
+  if (numericValue < 0) {
+    budgetError.textContent = "Budget cannot be negative.";
+    budgetInput.setAttribute("aria-invalid", "true");
+    budgetInput.focus();
+    return;
+  }
+
+  budgetError.textContent = "";
+  budgetInput.removeAttribute("aria-invalid");
+  state.budget = Math.round(numericValue * 100) / 100;
+  budgetInput.value = "";
+  saveState();
+  syncUI();
+});
+
+// Expense Validation
+const clearExpenseErrors = () => {
+  titleError.textContent = "";
+  amountError.textContent = "";
+  categoryError.textContent = "";
+  dateError.textContent = "";
+  expenseTitle.removeAttribute("aria-invalid");
+  expenseAmount.removeAttribute("aria-invalid");
+  expenseCategory.removeAttribute("aria-invalid");
+  expenseDate.removeAttribute("aria-invalid");
+};
+
+const resetExpenseForm = () => {
+  expenseForm.reset();
+  expenseIdInput.value = "";
+  state.editingId = null;
+  formTitle.textContent = "Add Expense";
+  submitExpenseBtn.textContent = "Add Expense";
+  cancelEditBtn.style.display = "none";
+  expenseDate.value = getLocalDateString();
+  clearExpenseErrors();
+};
+
+expenseForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  clearExpenseErrors();
+
+  const title = expenseTitle.value.trim();
+  const amountVal = expenseAmount.value.trim();
+  const category = expenseCategory.value;
+  const date = expenseDate.value;
+
+  let hasError = false;
+
+  if (!title) {
+    titleError.textContent = "Expense title is required.";
+    expenseTitle.setAttribute("aria-invalid", "true");
+    hasError = true;
+  }
+
+  if (!amountVal) {
+    amountError.textContent = "Please enter an amount.";
+    expenseAmount.setAttribute("aria-invalid", "true");
+    hasError = true;
+  } else {
+    const numAmount = Number(amountVal);
+    if (Number.isNaN(numAmount) || numAmount <= 0) {
+      amountError.textContent = "Amount must be greater than 0.";
+      expenseAmount.setAttribute("aria-invalid", "true");
+      hasError = true;
+    }
+  }
+
+  if (!category) {
+    categoryError.textContent = "Please select a category.";
+    expenseCategory.setAttribute("aria-invalid", "true");
+    hasError = true;
+  }
+
+  if (!date) {
+    dateError.textContent = "Please select a date.";
+    expenseDate.setAttribute("aria-invalid", "true");
+    hasError = true;
+  }
+
+  if (hasError) return;
+
+  const finalAmount = Math.round(Number(amountVal) * 100) / 100;
+
+  if (state.editingId) {
+    state.expenses = state.expenses.map((item) =>
+      item.id === state.editingId
+        ? { ...item, title, amount: finalAmount, category, date }
+        : item,
+    );
+  } else {
+    const newExpense = {
+      id:
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : String(Date.now()),
+      title,
+      amount: finalAmount,
+      category,
+      date,
+    };
+    state.expenses.push(newExpense);
+  }
+
+  saveState();
+  resetExpenseForm();
+  syncUI();
+});
+
+cancelEditBtn.addEventListener("click", resetExpenseForm);
+
+// Table Action Delegation (Edit & Delete)
+transactionList.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+
+  const action = btn.dataset.action;
+  const id = btn.dataset.id;
+
+  if (action === "delete") {
+    if (confirm("Are you sure you want to delete this expense?")) {
+      state.expenses = state.expenses.filter((item) => item.id !== id);
+      if (state.editingId === id) resetExpenseForm();
+      saveState();
+      syncUI();
+    }
+  } else if (action === "edit") {
+    const target = state.expenses.find((item) => item.id === id);
+    if (!target) return;
+
+    state.editingId = target.id;
+    expenseIdInput.value = target.id;
+    expenseTitle.value = target.title;
+    expenseAmount.value = target.amount;
+    expenseCategory.value = target.category;
+    expenseDate.value = target.date;
+
+    formTitle.textContent = "Edit Expense";
+    submitExpenseBtn.textContent = "Update Expense";
+    cancelEditBtn.style.display = "inline-flex";
+    clearExpenseErrors();
+    expenseTitle.focus();
+  }
+});
+
+// Category Filter Delegation
+categoryPillsContainer.addEventListener("click", (e) => {
+  const btn = e.target.closest(".pill-btn");
+  if (!btn) return;
+  state.filter = btn.dataset.category;
+  renderPillStates();
+  renderTransactions();
+});
+
+// Debounced Search Filter
+let searchTimeout;
+searchInput.addEventListener("input", (e) => {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => {
+    state.searchQuery = e.target.value;
+    renderTransactions();
+  }, 120);
+});
+
+// Header Actions
+themeToggleBtn.addEventListener("click", () => {
+  state.theme = state.theme === "dark" ? "light" : "dark";
+  saveState();
+  renderTheme();
+});
+
+exportCsvBtn.addEventListener("click", () => {
+  if (state.expenses.length === 0) {
+    alert("No expenses available to export.");
+    return;
+  }
+
+  const headers = ["ID", "Title", "Category", "Date", "Amount (INR)"];
+  const rows = state.expenses.map((item) => [
+    sanitizeCSVCell(item.id),
+    sanitizeCSVCell(item.title),
+    sanitizeCSVCell(item.category),
+    sanitizeCSVCell(item.date),
+    sanitizeCSVCell(item.amount),
+  ]);
+
+  const csvContent = [
+    headers.join(","),
+    ...rows.map((row) => row.join(",")),
+  ].join("\r\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.setAttribute("href", url);
+  link.setAttribute(
+    "download",
+    `rupeetracker_export_${getLocalDateString()}.csv`,
+  );
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+});
+
+loadDemoBtn.addEventListener("click", () => {
+  state.expenses = JSON.parse(JSON.stringify(DEMO_DATA));
+  state.budget = 25000;
+  saveState();
+  resetExpenseForm();
+  syncUI();
+});
+
+clearAllBtn.addEventListener("click", () => {
+  if (
+    confirm(
+      "Are you sure you want to delete all expenses and reset your budget?",
+    )
+  ) {
+    state.expenses = [];
+    state.budget = 0;
+    saveState();
+    resetExpenseForm();
+    syncUI();
+  }
+});
+
+// ==========================================
+// 7. INITIALIZATION
+// ==========================================
+const initCategoryPills = () => {
   categoryPillsContainer.innerHTML = CATEGORIES.map(
     (cat) => `
-    <button type="button" class="pill ${state.filter === cat ? "active" : ""}" data-cat="${escapeHTML(cat)}">
+    <button type="button" class="pill-btn ${cat === state.filter ? "active" : ""}" data-category="${escapeHTML(cat)}">
       ${escapeHTML(cat)}
     </button>
   `,
   ).join("");
 };
 
-const updateActivePill = () => {
-  const pills = categoryPillsContainer.querySelectorAll(".pill");
-  pills.forEach((pill) => {
-    pill.classList.toggle("active", pill.dataset.cat === state.filter);
-  });
-};
-
-const renderBudgetOverview = () => {
-  // Rounds to cents/paise to avoid IEEE 754 precision drift
-  const totalSpent = state.expenses.reduce(
-    (sum, item) => Math.round((sum + item.amount) * 100) / 100,
-    0,
-  );
-  const balance = Math.round((state.budget - totalSpent) * 100) / 100;
-
-  statBudget.textContent = formatINR(state.budget);
-  statSpent.textContent = formatINR(totalSpent);
-  statBalance.textContent = formatINR(balance);
-
-  if (balance >= 0) {
-    budgetStatusBadge.textContent = "Within Budget";
-    budgetStatusBadge.className = "badge badge-success";
-  } else {
-    budgetStatusBadge.textContent = "Over Budget";
-    budgetStatusBadge.className = "badge badge-danger";
-  }
-};
-
-const renderCategoryBreakdown = () => {
-  const totalSpent = state.expenses.reduce((sum, item) => sum + item.amount, 0);
-
-  if (totalSpent === 0) {
-    categoryBreakdown.innerHTML =
-      '<p class="empty-state">No expenses to display breakdown.</p>';
-    return;
-  }
-
-  const categoryTotals = {};
-  state.expenses.forEach((item) => {
-    categoryTotals[item.category] =
-      (categoryTotals[item.category] || 0) + item.amount;
-  });
-
-  categoryBreakdown.innerHTML = Object.entries(categoryTotals)
-    .map(([cat, amt]) => {
-      const percentage = ((amt / totalSpent) * 100).toFixed(1);
-      const color = CATEGORY_COLORS[cat] || "#6b7280";
-      return `
-      <div class="category-progress-item">
-        <div class="progress-header">
-          <span>${escapeHTML(cat)} (${percentage}%)</span>
-          <strong>${formatINR(amt)}</strong>
-        </div>
-        <div class="progress-bar-container">
-          <div class="progress-bar" style="width: ${percentage}%; background-color: ${color};"></div>
-        </div>
-      </div>
-    `;
-    })
-    .join("");
-};
-
-const getFilteredExpenses = () => {
-  return state.expenses
-    .filter((item) => {
-      const matchesCategory =
-        state.filter === "All" || item.category === state.filter;
-      const matchesSearch = item.title
-        .toLowerCase()
-        .includes(state.searchQuery.toLowerCase());
-      return matchesCategory && matchesSearch;
-    })
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-};
-
-const renderExpenseList = () => {
-  const filtered = getFilteredExpenses();
-  const totalFiltered = filtered.reduce((sum, item) => sum + item.amount, 0);
-
-  filterCount.textContent = filtered.length.toString();
-  filterTotal.textContent = formatINR(totalFiltered);
-
-  if (filtered.length === 0) {
-    expenseList.innerHTML =
-      '<li class="empty-state">No transactions found.</li>';
-    return;
-  }
-
-  expenseList.innerHTML = filtered
-    .map(
-      (item) => `
-    <li class="expense-item" data-id="${item.id}">
-      <div class="item-left">
-        <span class="item-title">${escapeHTML(item.title)}</span>
-        <div class="item-subtext">
-          <span class="item-badge">${escapeHTML(item.category)}</span>
-          <span>${item.date}</span>
-        </div>
-      </div>
-      <div class="item-right">
-        <span class="item-amount">${formatINR(item.amount)}</span>
-        <div class="item-actions">
-          <button type="button" class="btn btn-secondary btn-sm edit-btn" data-id="${item.id}">Edit</button>
-          <button type="button" class="btn btn-danger-outline btn-sm delete-btn" data-id="${item.id}">Delete</button>
-        </div>
-      </div>
-    </li>
-  `,
-    )
-    .join("");
-};
-
-const syncUI = () => {
-  renderBudgetOverview();
-  renderCategoryBreakdown();
-  updateActivePill();
-  renderExpenseList();
-};
-
-const clearErrors = () => {
-  document.getElementById("titleError").textContent = "";
-  document.getElementById("amountError").textContent = "";
-  document.getElementById("categoryError").textContent = "";
-  document.getElementById("dateError").textContent = "";
-};
-
-const validateForm = () => {
-  clearErrors();
-  let isValid = true;
-
-  if (!expenseTitle.value.trim()) {
-    document.getElementById("titleError").textContent =
-      "Description is required";
-    isValid = false;
-  }
-
-  const amt = Number(expenseAmount.value);
-  if (!amt || amt <= 0) {
-    document.getElementById("amountError").textContent =
-      "Enter an amount greater than 0";
-    isValid = false;
-  }
-
-  if (!expenseCategory.value) {
-    document.getElementById("categoryError").textContent =
-      "Please choose a category";
-    isValid = false;
-  }
-
-  if (!expenseDate.value) {
-    document.getElementById("dateError").textContent = "Please select a date";
-    isValid = false;
-  }
-
-  return isValid;
-};
-
-// Returns date formatted to local timezone rather than UTC
-const getLocalDateString = () => {
-  const d = new Date();
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
-
-const resetExpenseForm = () => {
-  expenseForm.reset();
-  state.editingId = null;
-  expenseIdInput.value = "";
-  formTitle.textContent = "Add Expense";
-  submitExpenseBtn.textContent = "Add Expense";
-  cancelEditBtn.classList.add("hidden");
-  clearErrors();
+const init = () => {
   expenseDate.value = getLocalDateString();
-};
-
-expenseForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  if (!validateForm()) return;
-
-  const payload = {
-    title: expenseTitle.value.trim(),
-    amount: parseFloat(expenseAmount.value),
-    category: expenseCategory.value,
-    date: expenseDate.value,
-  };
-
-  if (state.editingId) {
-    state.expenses = state.expenses.map((item) =>
-      item.id === state.editingId ? { ...item, ...payload } : item,
-    );
-  } else {
-    state.expenses.push({
-      id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
-      ...payload,
-    });
-  }
-
-  persistState();
-  resetExpenseForm();
-  syncUI();
-});
-
-const handleEditClick = (id) => {
-  const item = state.expenses.find((exp) => exp.id === id);
-  if (!item) return;
-
-  state.editingId = item.id;
-  expenseIdInput.value = item.id;
-  expenseTitle.value = item.title;
-  expenseAmount.value = item.amount;
-  expenseCategory.value = item.category;
-  expenseDate.value = item.date;
-
-  formTitle.textContent = "Edit Expense";
-  submitExpenseBtn.textContent = "Update Expense";
-  cancelEditBtn.classList.remove("hidden");
-  clearErrors();
-  expenseTitle.focus();
-};
-
-const handleDeleteClick = (id) => {
-  state.expenses = state.expenses.filter((item) => item.id !== id);
-  if (state.editingId === id) resetExpenseForm();
-  persistState();
+  initCategoryPills();
   syncUI();
 };
 
-expenseList.addEventListener("click", (e) => {
-  const target = e.target;
-  const id = target.dataset.id;
-  if (!id) return;
-
-  if (target.classList.contains("edit-btn")) {
-    handleEditClick(id);
-  } else if (target.classList.contains("delete-btn")) {
-    handleDeleteClick(id);
-  }
-});
-
-cancelEditBtn.addEventListener("click", resetExpenseForm);
-
-budgetForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const val = Number(budgetInput.value);
-  if (!isNaN(val) && val >= 0) {
-    state.budget = val;
-    budgetInput.value = "";
-    persistState();
-    renderBudgetOverview();
-  }
-});
-
-categoryPillsContainer.addEventListener("click", (e) => {
-  const pill = e.target.closest(".pill");
-  if (pill) {
-    state.filter = pill.dataset.cat;
-    syncUI();
-  }
-});
-
-// Simple debouncing for input typing
-let searchTimeout;
-searchInput.addEventListener("input", (e) => {
-  clearTimeout(searchTimeout);
-  searchTimeout = setTimeout(() => {
-    state.searchQuery = e.target.value;
-    renderExpenseList();
-  }, 150);
-});
-
-themeToggleBtn?.addEventListener("click", () => {
-  state.theme = state.theme === "dark" ? "light" : "dark";
-  persistState();
-  renderTheme();
-});
-
-const sanitizeCSVCell = (str) => {
-  let val = str.replace(/"/g, '""');
-  // Escape formulas to prevent CSV Injection in Excel/Calc
-  if (/^[=\+\-@]/.test(val)) {
-    val = "'" + val;
-  }
-  return `"${val}"`;
-};
-
-const exportExpensesToCSV = () => {
-  const dataToExport = getFilteredExpenses();
-  if (dataToExport.length === 0) {
-    alert("No transactions available to export.");
-    return;
-  }
-
-  const headers = ["Date", "Category", "Description", "Amount (INR)"];
-  const rows = dataToExport.map((item) =>
-    [
-      item.date,
-      sanitizeCSVCell(item.category),
-      sanitizeCSVCell(item.title),
-      item.amount.toFixed(2),
-    ].join(","),
-  );
-
-  const csvContent = [headers.join(","), ...rows].join("\r\n");
-  const blob = new Blob(["\uFEFF" + csvContent], {
-    type: "text/csv;charset=utf-8;",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  const timestamp = getLocalDateString();
-
-  link.setAttribute("href", url);
-  link.setAttribute("download", `rupeetracker_expenses_${timestamp}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-};
-
-exportCsvBtn?.addEventListener("click", exportExpensesToCSV);
-
-demoBtn.addEventListener("click", () => {
-  state.expenses = structuredClone
-    ? structuredClone(DEMO_DATA)
-    : JSON.parse(JSON.stringify(DEMO_DATA));
-  state.budget = 25000;
-  persistState();
-  resetExpenseForm();
-  syncUI();
-});
-
-clearBtn.addEventListener("click", () => {
-  if (
-    confirm(
-      "Are you sure you want to delete all expenses and reset the budget?",
-    )
-  ) {
-    state.expenses = [];
-    state.budget = 0;
-    persistState();
-    resetExpenseForm();
-    syncUI();
-  }
-});
-
-// Initialization
-expenseDate.value = getLocalDateString();
-initFilterPills();
-renderTheme();
-syncUI();
+init();

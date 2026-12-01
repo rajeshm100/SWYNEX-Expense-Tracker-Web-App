@@ -3,149 +3,180 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>RupeeTracker - Interactive Expense Tracker</title>
+    <title>RupeeTracker - Personal Expense Tracker</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <div class="app-container">
       <header class="app-header">
-        <h1>RupeeTracker</h1>
+        <div class="brand">
+          <h1>RupeeTracker</h1>
+          <p class="tagline">Smart Personal Expense &amp; Budget Manager</p>
+        </div>
         <div class="header-actions">
           <button
-            id="themeToggleBtn"
             type="button"
+            id="themeToggleBtn"
             class="btn btn-secondary"
-            aria-label="Toggle dark mode"
+            aria-label="Toggle dark and light theme"
           >
-            🌙 Dark
+            🌙 Dark Mode
           </button>
-          <button id="exportCsvBtn" type="button" class="btn btn-secondary">
+          <button
+            type="button"
+            id="exportCsvBtn"
+            class="btn btn-secondary"
+            aria-label="Export expenses to CSV"
+          >
             Export CSV
           </button>
-          <button id="demoBtn" type="button" class="btn btn-secondary">
-            Load Demo
+          <button
+            type="button"
+            id="loadDemoBtn"
+            class="btn btn-secondary"
+            aria-label="Load demo expenses"
+          >
+            Demo Data
           </button>
-          <button id="clearBtn" type="button" class="btn btn-danger-outline">
+          <button
+            type="button"
+            id="clearAllBtn"
+            class="btn btn-danger-outline"
+            aria-label="Clear all expenses and reset budget"
+          >
             Clear All
           </button>
         </div>
       </header>
 
-      <!-- Budget Section -->
-      <section class="budget-section" aria-label="Budget Overview">
-        <div class="card budget-form-card">
+      <!-- Budget & Summary Section -->
+      <section class="budget-section" aria-label="Monthly Budget and Overview">
+        <div class="card budget-card">
           <h2>Monthly Budget</h2>
-          <form id="budgetForm" class="budget-input-group" novalidate>
-            <label for="budgetInput" class="visually-hidden"
-              >Set Monthly Budget in INR</label
-            >
-            <input
-              type="number"
-              id="budgetInput"
-              placeholder="Set Budget (₹)"
-              min="0"
-              step="1"
-              required
-            />
-            <button type="submit" class="btn btn-primary">Save</button>
+          <form id="budgetForm" novalidate>
+            <div class="form-group">
+              <label for="budgetInput">Set Budget (&#8377;)</label>
+              <div class="budget-input-group">
+                <input
+                  type="number"
+                  id="budgetInput"
+                  name="budgetInput"
+                  placeholder="e.g. 25000"
+                  min="0"
+                  step="any"
+                  aria-describedby="budgetError"
+                />
+                <button type="submit" id="setBudgetBtn" class="btn btn-primary">
+                  Set
+                </button>
+              </div>
+              <span
+                id="budgetError"
+                class="error-msg"
+                aria-live="polite"
+              ></span>
+            </div>
           </form>
         </div>
 
-        <div class="overview-grid" aria-live="polite">
-          <div class="card stat-card">
-            <span class="stat-label">Budget</span>
-            <span id="statBudget" class="stat-value">₹0.00</span>
-          </div>
-          <div class="card stat-card">
-            <span class="stat-label">Total Spent</span>
-            <span id="statSpent" class="stat-value">₹0.00</span>
-          </div>
-          <div class="card stat-card">
-            <span class="stat-label">Remaining Balance</span>
-            <span id="statBalance" class="stat-value">₹0.00</span>
-            <span id="budgetStatusBadge" class="badge badge-success"
-              >Within Budget</span
-            >
+        <div class="card overview-card">
+          <h2>Financial Overview</h2>
+          <div class="overview-grid">
+            <div class="stat-card">
+              <span class="stat-label">Total Budget</span>
+              <span class="stat-val" id="statBudget">&#8377;0.00</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Total Spent</span>
+              <span class="stat-val" id="statSpent">&#8377;0.00</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Remaining Balance</span>
+              <span class="stat-val" id="statBalance">&#8377;0.00</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Budget Status</span>
+              <span id="budgetStatusBadge" class="badge badge-success"
+                >On Track</span
+              >
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- Main Layout -->
+      <!-- Main Content Workspace -->
       <div class="content-grid">
+        <!-- Left Column: Add/Edit Expense & Breakdown -->
         <aside class="sidebar">
-          <div class="card">
+          <section class="card" aria-labelledby="formTitle">
             <h2 id="formTitle">Add Expense</h2>
             <form id="expenseForm" novalidate>
-              <input type="hidden" id="expenseId" />
+              <input type="hidden" id="expenseId" name="expenseId" value="" />
 
               <div class="form-group">
-                <label for="expenseTitle">Description</label>
+                <label for="expenseTitle">Expense Title</label>
                 <input
                   type="text"
                   id="expenseTitle"
-                  placeholder="e.g., Grocery run"
+                  placeholder="e.g. Monthly Grocery"
+                  maxlength="60"
                   aria-describedby="titleError"
-                  required
                 />
                 <span
-                  class="error-message"
                   id="titleError"
+                  class="error-msg"
                   aria-live="polite"
                 ></span>
               </div>
 
               <div class="form-group">
-                <label for="expenseAmount">Amount (₹)</label>
+                <label for="expenseAmount">Amount (&#8377;)</label>
                 <input
                   type="number"
                   id="expenseAmount"
-                  placeholder="e.g., 1250"
+                  placeholder="e.g. 1500"
                   min="0.01"
-                  step="0.01"
+                  step="any"
                   aria-describedby="amountError"
-                  required
                 />
                 <span
-                  class="error-message"
                   id="amountError"
+                  class="error-msg"
                   aria-live="polite"
                 ></span>
               </div>
 
               <div class="form-group">
                 <label for="expenseCategory">Category</label>
-                <select
-                  id="expenseCategory"
-                  aria-describedby="categoryError"
-                  required
-                >
+                <select id="expenseCategory" aria-describedby="categoryError">
                   <option value="">Select Category</option>
-                  <option value="Food & Dining">Food & Dining</option>
+                  <option value="Food & Dining">Food &amp; Dining</option>
                   <option value="Transport">Transport</option>
-                  <option value="Bills & Utilities">Bills & Utilities</option>
+                  <option value="Bills & Utilities">
+                    Bills &amp; Utilities
+                  </option>
                   <option value="Shopping">Shopping</option>
                   <option value="Entertainment">Entertainment</option>
                   <option value="Health">Health</option>
                   <option value="Other">Other</option>
                 </select>
                 <span
-                  class="error-message"
                   id="categoryError"
+                  class="error-msg"
                   aria-live="polite"
                 ></span>
               </div>
 
               <div class="form-group">
-                <label for="expenseDate">Date</label>
+                <label for="expenseDate">Expense Date</label>
                 <input
                   type="date"
                   id="expenseDate"
                   aria-describedby="dateError"
-                  required
                 />
                 <span
-                  class="error-message"
                   id="dateError"
+                  class="error-msg"
                   aria-live="polite"
                 ></span>
               </div>
@@ -161,56 +192,84 @@
                 <button
                   type="button"
                   id="cancelEditBtn"
-                  class="btn btn-secondary hidden"
+                  class="btn btn-secondary"
+                  style="display: none"
                 >
                   Cancel
                 </button>
               </div>
             </form>
-          </div>
+          </section>
 
-          <div class="card">
-            <h2>Spending by Category</h2>
-            <div
-              id="categoryBreakdown"
-              class="category-breakdown-list"
-              aria-live="polite"
-            ></div>
-          </div>
+          <!-- Category Breakdown Card -->
+          <section class="card" aria-label="Category Spending Breakdown">
+            <h2>Category Breakdown</h2>
+            <div id="categoryBreakdown" class="breakdown-list">
+              <!-- Dynamically populated -->
+            </div>
+          </section>
         </aside>
 
+        <!-- Right Column: Filters and Transactions -->
         <main class="main-content">
-          <div class="card">
-            <div class="filter-wrapper">
+          <section
+            class="card transaction-section"
+            aria-label="Expense Filtering and List"
+          >
+            <div class="filter-controls">
+              <div class="search-box">
+                <label for="searchInput" class="sr-only">Search Expenses</label>
+                <input
+                  type="text"
+                  id="searchInput"
+                  placeholder="Search by title or category..."
+                  aria-label="Search expenses"
+                />
+              </div>
               <div
                 id="categoryPills"
-                class="pill-container"
+                class="pills-container"
                 role="toolbar"
-                aria-label="Category Filters"
-              ></div>
-            </div>
-
-            <div class="search-box">
-              <label for="searchInput" class="visually-hidden"
-                >Search expenses</label
+                aria-label="Filter expenses by category"
               >
-              <input
-                type="text"
-                id="searchInput"
-                placeholder="Search expenses by description..."
-              />
+                <!-- Dynamically populated category buttons -->
+              </div>
             </div>
 
-            <div class="summary-banner" aria-live="polite">
-              <span>Showing <strong id="filterCount">0</strong> items</span>
-              <span>Total: <strong id="filterTotal">₹0.00</strong></span>
+            <div class="list-summary" aria-live="polite">
+              <span
+                >Showing <strong id="filterCount">0</strong> transactions</span
+              >
+              <span>Total: <strong id="filterTotal">&#8377;0.00</strong></span>
             </div>
 
-            <ul id="expenseList" class="expense-list" aria-live="polite"></ul>
-          </div>
+            <div class="table-responsive">
+              <table
+                class="transaction-table"
+                aria-label="Recorded Transactions"
+              >
+                <thead>
+                  <tr>
+                    <th scope="col">Title</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Date</th>
+                    <th scope="col" class="text-right">Amount</th>
+                    <th scope="col" class="text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="transactionList">
+                  <!-- Dynamically populated rows -->
+                </tbody>
+              </table>
+            </div>
+            <div id="emptyState" class="empty-state" style="display: none">
+              <p>No expenses found. Add your first expense or clear filters!</p>
+            </div>
+          </section>
         </main>
       </div>
     </div>
+
     <script src="app.js"></script>
   </body>
 </html>
