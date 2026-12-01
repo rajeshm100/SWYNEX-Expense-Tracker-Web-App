@@ -4,14 +4,9 @@ RupeeTracker is an accessible, zero-dependency personal expense and budget manag
 
 ---
 
-[![Deploy to GitHub Pages](https://github.com/rajeshm100/SWYNEX-Expense-Tracker-Web-App/actions/workflows/deploy.yml/badge.svg)](https://github.com/rajeshm100/SWYNEX-Expense-Tracker-Web-App/actions/workflows/deploy.yml)
 [![Live Demo](https://img.shields.io/badge/demo-online-brightgreen)](https://rajeshm100.github.io/SWYNEX-Expense-Tracker-Web-App/)
 
----
-
 ## Screenshots
-
-### Desktop View
 
 ![RupeeTracker Desktop Dashboard Light Mode](light-mode.png)
 ![RupeeTracker Desktop Dashboard Dark Mode](dark-mode.png)
@@ -34,11 +29,13 @@ RupeeTracker is an accessible, zero-dependency personal expense and budget manag
 ## File Structure
 
 ```text
-rupeetracker/
-├── index.html       # Semantic layout, ARIA live regions, and forms
-├── styles.css       # CSS custom properties, responsive layout, and mobile card rules
+SWYNEX-Expense-Tracker-Web-App/
 ├── app.js           # Central state manager, form validation, and DOM rendering
-└── README.md        # Project documentation
+├── dark-mode.png
+├── index.html       # Semantic layout, ARIA live regions, and forms
+├── light-mode.png
+├── readme.md        # Project documentation
+└── styles.css       # CSS custom properties, responsive layout, and mobile card rules
 ```
 
 ## Getting Started
