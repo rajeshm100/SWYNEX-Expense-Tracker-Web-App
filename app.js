@@ -78,7 +78,6 @@ let state = {
 // ==========================================
 // 3. CURRENCY FORMATTER
 // ==========================================
-// Formats standard JavaScript numbers into Indian numbering format: e.g. ₹1,25,000.00
 const formatINR = (val) => {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -100,6 +99,7 @@ const persistState = () => {
 // 5. DOM ELEMENTS
 // ==========================================
 const themeToggleBtn = document.getElementById("themeToggleBtn");
+const exportCsvBtn = document.getElementById("exportCsvBtn");
 const budgetForm = document.getElementById("budgetForm");
 const budgetInput = document.getElementById("budgetInput");
 const statBudget = document.getElementById("statBudget");
@@ -131,7 +131,6 @@ const clearBtn = document.getElementById("clearBtn");
 // 6. UI RENDER FUNCTIONS
 // ==========================================
 
-// Render Theme Mode
 const renderTheme = () => {
   document.documentElement.setAttribute("data-theme", state.theme);
   if (themeToggleBtn) {
@@ -145,7 +144,6 @@ const renderTheme = () => {
   }
 };
 
-// Render Category Filter Pills
 const renderFilterPills = () => {
   categoryPillsContainer.innerHTML = CATEGORIES.map(
     (cat) => `
@@ -156,7 +154,6 @@ const renderFilterPills = () => {
   ).join("");
 };
 
-// Render Budget Overview Cards
 const renderBudgetOverview = () => {
   const totalSpent = state.expenses.reduce((sum, item) => sum + item.amount, 0);
   const balance = state.budget - totalSpent;
@@ -174,7 +171,6 @@ const renderBudgetOverview = () => {
   }
 };
 
-// Render Category Spending Breakdown
 const renderCategoryBreakdown = () => {
   const totalSpent = state.expenses.reduce((sum, item) => sum + item.amount, 0);
 
@@ -212,7 +208,6 @@ const renderCategoryBreakdown = () => {
   categoryBreakdown.innerHTML = html;
 };
 
-// Filter expenses by search query and category
 const getFilteredExpenses = () => {
   return state.expenses
     .filter((item) => {
@@ -223,10 +218,9 @@ const getFilteredExpenses = () => {
         .includes(state.searchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
     })
-    .sort((a, b) => new Date(b.date) - new Date(a.date)); // Reverse-chronological
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
 };
 
-// Render Filtered Expenses List and Summary Banner
 const renderExpenseList = () => {
   const filtered = getFilteredExpenses();
   const totalFiltered = filtered.reduce((sum, item) => sum + item.amount, 0);
@@ -264,14 +258,12 @@ const renderExpenseList = () => {
     .join("");
 };
 
-// Helper to escape output strings to prevent basic XSS
 const escapeHTML = (str) => {
   const p = document.createElement("p");
   p.textContent = str;
   return p.innerHTML;
 };
 
-// Master Render Function
 const syncUI = () => {
   renderBudgetOverview();
   renderCategoryBreakdown();
@@ -334,7 +326,6 @@ const setDefaultDate = () => {
   expenseDate.value = new Date().toISOString().split("T")[0];
 };
 
-// Handle Create / Update Expense
 expenseForm.addEventListener("submit", (e) => {
   e.preventDefault();
   if (!validateForm()) return;
@@ -347,12 +338,10 @@ expenseForm.addEventListener("submit", (e) => {
   };
 
   if (state.editingId) {
-    // Update existing
     state.expenses = state.expenses.map((item) =>
       item.id === state.editingId ? { ...item, ...payload } : item,
     );
   } else {
-    // Create new
     state.expenses.push({
       id: Date.now().toString(),
       ...payload,
@@ -364,7 +353,6 @@ expenseForm.addEventListener("submit", (e) => {
   syncUI();
 });
 
-// Populate Form for Editing
 const handleEditClick = (id) => {
   const item = state.expenses.find((exp) => exp.id === id);
   if (!item) return;
@@ -383,7 +371,6 @@ const handleEditClick = (id) => {
   expenseTitle.focus();
 };
 
-// Handle Delete
 const handleDeleteClick = (id) => {
   state.expenses = state.expenses.filter((item) => item.id !== id);
   if (state.editingId === id) {
@@ -393,7 +380,6 @@ const handleDeleteClick = (id) => {
   syncUI();
 };
 
-// Event Delegation for Edit & Delete buttons
 expenseList.addEventListener("click", (e) => {
   const target = e.target;
   const id = target.dataset.id;
@@ -406,10 +392,8 @@ expenseList.addEventListener("click", (e) => {
   }
 });
 
-// Cancel Edit Mode
 cancelEditBtn.addEventListener("click", resetExpenseForm);
 
-// Handle Budget Update
 budgetForm.addEventListener("submit", (e) => {
   e.preventDefault();
   const val = Number(budgetInput.value);
@@ -421,7 +405,6 @@ budgetForm.addEventListener("submit", (e) => {
   }
 });
 
-// Handle Category Filter Clicks
 categoryPillsContainer.addEventListener("click", (e) => {
   if (e.target.classList.contains("pill")) {
     state.filter = e.target.dataset.cat;
@@ -429,19 +412,61 @@ categoryPillsContainer.addEventListener("click", (e) => {
   }
 });
 
-// Handle Live Search Input
 searchInput.addEventListener("input", (e) => {
   state.searchQuery = e.target.value;
   renderExpenseList();
 });
 
-// Theme Toggle Button
 if (themeToggleBtn) {
   themeToggleBtn.addEventListener("click", () => {
     state.theme = state.theme === "dark" ? "light" : "dark";
     persistState();
     renderTheme();
   });
+}
+
+// ==========================================
+// 8. CSV EXPORT IMPLEMENTATION
+// ==========================================
+const exportExpensesToCSV = () => {
+  const dataToExport = getFilteredExpenses();
+
+  if (dataToExport.length === 0) {
+    alert("No transactions available to export.");
+    return;
+  }
+
+  const headers = ["Date", "Category", "Description", "Amount (INR)"];
+  const rows = dataToExport.map((item) => {
+    const sanitizedTitle = `"${item.title.replace(/"/g, '""')}"`;
+    const sanitizedCategory = `"${item.category.replace(/"/g, '""')}"`;
+    return [
+      item.date,
+      sanitizedCategory,
+      sanitizedTitle,
+      item.amount.toFixed(2),
+    ].join(",");
+  });
+
+  const csvContent = [headers.join(","), ...rows].join("\r\n");
+  const blob = new Blob(["\uFEFF" + csvContent], {
+    type: "text/csv;charset=utf-8;",
+  });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  const timestamp = new Date().toISOString().split("T")[0];
+  link.setAttribute("href", url);
+  link.setAttribute("download", `rupeetracker_expenses_${timestamp}.csv`);
+  document.body.appendChild(link);
+  link.click();
+
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+
+if (exportCsvBtn) {
+  exportCsvBtn.addEventListener("click", exportExpensesToCSV);
 }
 
 // Demo Data Loader
@@ -469,7 +494,7 @@ clearBtn.addEventListener("click", () => {
 });
 
 // ==========================================
-// 8. INITIALIZATION
+// 9. INITIALIZATION
 // ==========================================
 setDefaultDate();
 renderTheme();
