@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Interactive Expense Tracker</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-container">
+      <header class="app-header">
+        <h1>RupeeTracker</h1>
+        <div class="header-actions">
+          <button id="demoBtn" class="btn btn-secondary">Load Demo</button>
+          <button id="clearBtn" class="btn btn-danger-outline">
+            Clear All
+          </button>
+        </div>
+      </header>
+
+      <!-- Budget Overview Cards -->
+      <section class="budget-section">
+        <div class="card budget-form-card">
+          <h3>Monthly Budget</h3>
+          <form id="budgetForm" class="budget-input-group">
+            <input
+              type="number"
+              id="budgetInput"
+              placeholder="Set Budget (₹)"
+              min="0"
+              step="1"
+              required
+            />
+            <button type="submit" class="btn btn-primary">Save</button>
+          </form>
+        </div>
+
+        <div class="overview-grid">
+          <div class="card stat-card">
+            <span class="stat-label">Budget</span>
+            <span id="statBudget" class="stat-val">₹0.00</span>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Total Spent</span>
+            <span id="statSpent" class="stat-val">₹0.00</span>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Remaining Balance</span>
+            <span id="statBalance" class="stat-val">₹0.00</span>
+            <span id="budgetStatusBadge" class="badge">Within Budget</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Content Layout -->
+      <div class="content-grid">
+        <!-- Left Column: Form & Category Analytics -->
+        <aside class="sidebar">
+          <!-- Expense Add/Edit Form -->
+          <div class="card">
+            <h3 id="formTitle">Add Expense</h3>
+            <form id="expenseForm" novalidate>
+              <input type="hidden" id="expenseId" />
+
+              <div class="form-group">
+                <label for="expenseTitle">Description</label>
+                <input
+                  type="text"
+                  id="expenseTitle"
+                  placeholder="e.g., Grocery run"
+                  required
+                />
+                <small class="error-msg" id="titleError"></small>
+              </div>
+
+              <div class="form-group">
+                <label for="expenseAmount">Amount (₹)</label>
+                <input
+                  type="number"
+                  id="expenseAmount"
+                  placeholder="e.g., 1250"
+                  min="1"
+                  step="0.01"
+                  required
+                />
+                <small class="error-msg" id="amountError"></small>
+              </div>
+
+              <div class="form-group">
+                <label for="expenseCategory">Category</label>
+                <select id="expenseCategory" required>
+                  <option value="">Select Category</option>
+                  <option value="Food & Dining">Food & Dining</option>
+                  <option value="Transport">Transport</option>
+                  <option value="Bills & Utilities">Bills & Utilities</option>
+                  <option value="Shopping">Shopping</option>
+                  <option value="Entertainment">Entertainment</option>
+                  <option value="Health">Health</option>
+                  <option value="Other">Other</option>
+                </select>
+                <small class="error-msg" id="categoryError"></small>
+              </div>
+
+              <div class="form-group">
+                <label for="expenseDate">Date</label>
+                <input type="date" id="expenseDate" required />
+                <small class="error-msg" id="dateError"></small>
+              </div>
+
+              <div class="form-actions">
+                <button
+                  type="submit"
+                  id="submitExpenseBtn"
+                  class="btn btn-primary"
+                >
+                  Add Expense
+                </button>
+                <button
+                  type="button"
+                  id="cancelEditBtn"
+                  class="btn btn-secondary hidden"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Category Breakdown -->
+          <div class="card">
+            <h3>Spending by Category</h3>
+            <div id="categoryBreakdown" class="category-breakdown-list">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Column: Filters and Transactions List -->
+        <main class="main-content">
+          <div class="card">
+            <!-- Category Filters -->
+            <div class="filter-wrapper">
+              <div id="categoryPills" class="category-pills">
+                <!-- Dynamically populated or static pills -->
+              </div>
+            </div>
+
+            <!-- Search Input -->
+            <div class="search-wrapper">
+              <input
+                type="text"
+                id="searchInput"
+                placeholder="Search expenses by description..."
+              />
+            </div>
+
+            <!-- Filter Summary Banner -->
+            <div class="summary-banner">
+              <span>Showing <strong id="filterCount">0</strong> items</span>
+              <span>Total: <strong id="filterTotal">₹0.00</strong></span>
+            </div>
+
+            <!-- Transaction List -->
+            <ul id="expenseList" class="expense-list">
+              <!-- Dynamically populated -->
+            </ul>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
